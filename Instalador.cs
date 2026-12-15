@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 static class Instalador
@@ -64,7 +65,7 @@ static class Instalador
     {
         try
         {
-            using (var f = Espera()) { f.Show(); Application.DoEvents(); Instalar(raiz); }
+            InstalarComJanela(raiz);
         }
         catch (Exception e)
         {
@@ -168,11 +169,38 @@ static class Instalador
         if (!lista.Exists(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase))) lista.Add(p);
     }
 
-    static Form Espera()
+    static volatile int total, feitos;
+
+    // copia em outra thread, para a janela continuar respondendo e mostrar o andamento
+    static void InstalarComJanela(string raiz)
     {
-        var f = new Form { Width = 380, Height = 110, Text = "Tradução HITMAN PT-BR", StartPosition = FormStartPosition.CenterScreen, ControlBox = false };
-        f.Controls.Add(new Label { Text = "Copiando os arquivos, aguarde...", AutoSize = true, Left = 20, Top = 25 });
-        return f;
+        total = 0; feitos = 0;
+        Exception erro = null;
+        var copia = new Thread(() => { try { Instalar(raiz); } catch (Exception e) { erro = e; } });
+        using (var f = new Form { ClientSize = new System.Drawing.Size(400, 100), Text = Titulo,
+            StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false })
+        {
+            var texto = new Label { Text = "Preparando...", AutoSize = true, Left = 20, Top = 18 };
+            var barra = new ProgressBar { Left = 20, Top = 48, Width = 360, Height = 24 };
+            f.Controls.Add(texto);
+            f.Controls.Add(barra);
+            var relogio = new System.Windows.Forms.Timer { Interval = 200 };
+            relogio.Tick += (o, a) =>
+            {
+                if (total > 0)
+                {
+                    barra.Maximum = total;
+                    barra.Value = Math.Min(feitos, total);
+                    texto.Text = "Copiando os arquivos: " + (100 * barra.Value / total) + "% (não feche)";
+                }
+                if (!copia.IsAlive) { relogio.Stop(); f.Close(); }
+            };
+            f.Shown += (o, a) => { copia.Start(); relogio.Start(); };
+            f.ShowDialog();
+            relogio.Dispose();
+        }
+        copia.Join();
+        if (erro != null) throw new Exception(erro.Message, erro);
     }
 
     static bool EhFramework(string p)
@@ -190,8 +218,10 @@ static class Instalador
         using (var z = new ZipArchive(s, ZipArchiveMode.Read))
         {
             string baseTemp = Path.GetFullPath(temp) + Path.DirectorySeparatorChar;
+            total = z.Entries.Count;
             foreach (var e in z.Entries)
             {
+                feitos++;
                 if (e.FullName.EndsWith("/")) continue;
                 string alvo = Path.GetFullPath(Path.Combine(temp, e.FullName.Replace('/', Path.DirectorySeparatorChar)));
                 if (!alvo.StartsWith(baseTemp)) throw new Exception("Arquivo fora da pasta de destino.");
