@@ -13,7 +13,7 @@ Menus, falas, briefings e legendas em português do Brasil, em um mod para o
 
 1. Instale o Simple Mod Framework.
 2. Na página de [Releases](../../releases/latest), baixe `HITMAN-PTBR-Instalador.exe`.
-3. Feche o jogo e o Mod Manager, abra o instalador e escolha a pasta do Simple Mod Framework.
+3. Feche o jogo e o Mod Manager, abra o instalador e confirme: ele acha a pasta do Simple Mod Framework sozinho (Steam, Epic ou Xbox).
 4. No Mod Manager, ative **HITMAN PT-BR Completo** e clique em **Deploy**.
 5. Deixe o idioma do jogo em **inglês**: a tradução entra no lugar dele.
 
